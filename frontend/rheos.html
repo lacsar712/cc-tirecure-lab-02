@@ -20,6 +20,14 @@
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card tc02-card" id="tc02-queue-card">
+      <div class="card-head">
+        <h2>TC02 硫变待测栏 · Tc90 可记资格（影子对账假绿防线）</h2>
+        <button type="button" id="btn-tc02-refresh">刷新排队</button>
+      </div>
+      <div id="tc02-queue" class="tc02-queue">加载待测栏…</div>
+      <div id="tc02-recon" class="tc02-detail muted" style="margin-top:10px"></div>
+    </section>
     <section class="card">
       <h2>本工序写入</h2>
       <form id="action-form" class="grid-form" data-write-only>

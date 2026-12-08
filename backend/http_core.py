@@ -27,6 +27,20 @@ def json_bytes(data, status: int = 200):
     return status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"
 
 
+def value_error_response(e: ValueError):
+    """业务 ValueError → JSON；TC02 门闩/争用异常携带 http_status=409 与 code。"""
+    status = int(getattr(e, "http_status", 400) or 400)
+    payload: dict = {"error": str(e)}
+    code = getattr(e, "code", None)
+    if code:
+        payload["code"] = code
+    for attr in ("batch_no", "curve_no"):
+        val = getattr(e, attr, None)
+        if val is not None:
+            payload[attr] = val
+    return json_bytes(payload, status) + (None, None, None)
+
+
 def html_bytes(name: str):
     path = FRONTEND / name
     if not path.is_file():
@@ -128,6 +142,15 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
+    if method == "GET" and path == "/api/gate/tc02-lock":
+        # TC02 试档锁三屏同源联查板：批册/曲线屏/硫变排队栏 + 跨表对账
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import tc02
+        focus = req.query.get("batch_no") or req.query.get("ref") or tc02.FOCUS_BATCH
+        return json_bytes(tc02.lock_board(str(focus))) + (None, None, None)
 
     from services import API_MAP
     for slug, modname in API_MAP.items():
@@ -146,6 +169,23 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
                 return json_bytes({"error": "未登录"}, 401) + (None, None, None)
             svc = import_module(f"services.{modname}")
             return json_bytes(svc.summarize()) + (None, None, None)
+        if method == "GET" and path.startswith(base + "/"):
+            # /api/{slug}/{id} 详情；硫化批详情附带 TC02 试档锁拒因
+            try:
+                require_login(req)
+            except PermissionError:
+                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            parts = path.strip("/").split("/")
+            if len(parts) == 3 and parts[2].isdigit():
+                svc = import_module(f"services.{modname}")
+                item = svc.get_item(int(parts[2]))
+                if not item:
+                    return json_bytes({"error": "记录不存在"}, 404) + (None, None, None)
+                detail_payload: dict = {"item": item}
+                if slug == "batches":
+                    from services import tc02
+                    detail_payload["tc02_lock"] = tc02.get_batch_lock(item.get("batch_no"))
+                return json_bytes(detail_payload) + (None, None, None)
         if path == base and method == "POST":
             try:
                 u = require_write(req)
@@ -155,7 +195,7 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             try:
                 item = svc.create_item(body or {}, u["username"])
             except ValueError as e:
-                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+                return value_error_response(e)
             return json_bytes({"item": item}) + (None, None, None)
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:
@@ -172,7 +212,7 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             try:
                 item = svc.update_status(item_id, str((body or {}).get("status") or ""), u["username"])
             except ValueError as e:
-                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+                return value_error_response(e)
             return json_bytes({"item": item}) + (None, None, None)
 
     return 404, b"not found", "text/plain", None, None, None

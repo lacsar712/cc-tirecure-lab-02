@@ -2,11 +2,24 @@
 (function () {
   const api = "/api/unifys";
   const title = "均匀性测";
+  async function refreshChainStrip() {
+    try {
+      const b = await TC.tc02Board("BATC-02");
+      const el = document.getElementById("tc02-chain-strip");
+      if (!el) return;
+      const d = b.downstream || {};
+      el.innerHTML =
+        (b.focus.locked ? TC.chip("🔒 试档锁 BATC-02", "lock") : TC.chip("BATC-02 放行", "ok")) +
+        TC.chip("均匀性测预挂 " + (d.unifys_for_focus ?? 0) + " 条", d.unifys_for_focus ? "warn" : "ok") +
+        `<span class="muted">${TC.esc(d.note || "试硫批开正式曲线被拒，本席不预挂。")}</span>`;
+    } catch (_) { /* 条带为辅助面，不阻断本席台账 */ }
+  }
   async function refresh() {
     const rows = await TC.get(api);
     TC.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
     const sum = await TC.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    await refreshChainStrip();
   }
   function bind() {
     TC.wireChrome();

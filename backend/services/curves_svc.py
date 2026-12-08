@@ -36,21 +36,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
-    cols = ['curve_no', 'batch_no', 'peak_c', 'status', 'note', 'actor', 'created_at', 'updated_at']
-    values = [data.get(c) for c in cols]
-    ph = ", ".join("?" for _ in cols)
-    with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO press_curve (" + ", ".join(cols) + ") VALUES (" + ph + ")",
-            values,
-        )
-        conn.commit()
-        item_id = int(cur.lastrowid)
-    audit("press_curve", item_id, "create", "温压曲线写入", actor)
-    item = get_item(item_id)
-    if not item:
-        raise ValueError("写入后读取失败")
-    return item
+    # TC02：写口统一走试档锁事务——试硫批的正式曲线段在此同事务拒写
+    # （曲线主行 + 峰值挂靠边皆不落）；合法写入则主行与边同事务双写。
+    from services import tc02
+    return tc02.create_curve_segment(data, data["actor"])
 
 
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:

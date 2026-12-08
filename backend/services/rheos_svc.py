@@ -19,6 +19,16 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     return dict(r) if r else None
 
 
+def pending_queue() -> list[dict[str, Any]]:
+    """硫变仪读点台「待测栏」：与批册/曲线屏共用 TC02 试档锁口径。
+
+    半修防线：本席自己跨表联算 cure_batch + 正式曲线集合，
+    不依赖批册页状态机；试档批的影子/偷落曲线一律红牌，不得假绿可记 Tc90。
+    """
+    from services import tc02
+    return tc02.rheo_queue()
+
+
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", '未记')

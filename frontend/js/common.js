@@ -1,5 +1,6 @@
 window.TC = {
   tokenKey: "tirecure_token",
+  role: null,
   getToken() { try { return sessionStorage.getItem(this.tokenKey) || ""; } catch (_) { return ""; } },
   setToken(token) {
     try {
@@ -13,6 +14,23 @@ window.TC = {
     if (token) h["X-Tirecure-Token"] = token;
     return h;
   },
+  esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  },
+  chip(text, tone) {
+    const map = {
+      red: "chip chip-red",
+      green: "chip chip-green",
+      ok: "chip chip-ok",
+      warn: "chip chip-warn",
+      lock: "chip chip-lock",
+      formal: "chip chip-formal"
+    };
+    const cls = map[tone] || "chip";
+    return `<span class="${cls}">${this.esc(text)}</span>`;
+  },
   wireChrome() {
     const btn = document.getElementById("btn-logout");
     if (btn && !btn.dataset.bound) {
@@ -24,19 +42,24 @@ window.TC = {
       };
     }
   },
+  syncWriteRole() {
+    if (this.role !== "dispatcher") {
+      document.querySelectorAll("[data-write-only]").forEach((el) => {
+        el.style.opacity = .5;
+        el.querySelectorAll("input,button,select").forEach((i) => { i.disabled = true; });
+        if (el.tagName === "BUTTON") el.disabled = true;
+      });
+    }
+  },
   async boot(title) {
     this.wireChrome();
     let me = null;
     try { me = await this.get("/api/me"); } catch (_) { me = null; }
     if (!me || !me.user) { location.href = "/login"; return; }
+    this.role = me.user.role || null;
     const banner = document.getElementById("session-banner");
     if (banner) banner.textContent = me.user.username + " · " + me.user.role + (title ? " · " + title : "");
-    if (me.user.role !== "dispatcher") {
-      document.querySelectorAll("[data-write-only]").forEach((el) => {
-        el.style.opacity = .5;
-        el.querySelectorAll("input,button,select").forEach(i => i.disabled = true);
-      });
-    }
+    this.syncWriteRole();
     this.renderChainHint();
   },
   renderChainHint() {
@@ -48,15 +71,19 @@ window.TC = {
         return;
       }
       box.innerHTML = `<p class="muted">共 ${data.count} 条</p><ul>` +
-        data.items.slice(0, 12).map(i => `<li><span class="chip warn">${i.kind}</span> ${i.ref} · ${i.text}</li>`).join("") +
+        data.items.slice(0, 12).map(i => `<li><span class="chip warn">${this.esc(i.kind)}</span> ${this.esc(i.ref)} · ${this.esc(i.text)}</li>`).join("") +
         "</ul>";
     }).catch((e) => { box.textContent = e.message || String(e); });
   },
   renderReadiness(el, readiness) {
     if (!el || !readiness) return;
-    el.innerHTML = `<p>${readiness.summary_zh || ""}</p>` + (readiness.checks || []).map(c =>
-      `<div class="chip ${c.ok ? "ok" : "warn"}">${c.title}: ${c.ok ? "可继续" : "阻断"}</div> <span class="muted">${c.detail}</span><br/>`
+    el.innerHTML = `<p>${this.esc(readiness.summary_zh || "")}</p>` + (readiness.checks || []).map(c =>
+      `<div class="chip ${c.ok ? "ok" : "warn"}">${this.esc(c.title)}: ${c.ok ? "可继续" : "阻断"}</div> <span class="muted">${this.esc(c.detail)}</span><br/>`
     ).join("");
+  },
+  async tc02Board(batchNo) {
+    const q = batchNo ? "?batch_no=" + encodeURIComponent(batchNo) : "";
+    return await this.get("/api/gate/tc02-lock" + q);
   },
   async get(url) {
     const r = await fetch(url, { credentials: "same-origin", headers: this.headers() });
@@ -70,7 +97,13 @@ window.TC = {
       body: JSON.stringify(body || {})
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    if (!r.ok) {
+      const err = new Error(data.error || ("HTTP " + r.status));
+      err.status = r.status;
+      err.code = data.code || null;
+      err.data = data;
+      throw err;
+    }
     return data;
   },
   async api(method, url, body) {
@@ -84,7 +117,7 @@ window.TC = {
     if (!rows || !rows.length) { el.innerHTML = "<p class=\"muted\">暂无数据</p>"; return; }
     const keys = prefer && prefer.length ? [...new Set([...prefer, ...Object.keys(rows[0])])] : Object.keys(rows[0]);
     el.innerHTML = "<table><thead><tr>" + keys.map(k => `<th>${k}</th>`).join("") + "</tr></thead><tbody>" +
-      rows.map(r => "<tr>" + keys.map(k => `<td>${r[k] ?? ""}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+      rows.map(r => "<tr>" + keys.map(k => `<td>${this.esc(r[k] ?? "")}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
   },
   flash(msg, err) {
     const bar = document.getElementById("flash-bar");

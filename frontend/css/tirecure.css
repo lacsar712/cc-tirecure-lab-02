@@ -31,3 +31,27 @@ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .nav-top a.active,.nav-top a:hover{border-color:var(--accent);color:var(--accent)}
 .brand{font-weight:700;margin-right:8px;color:var(--accent)}
 
+/* TC02 试档锁三屏同源 */
+.tc02-card{border-color:#6b3a30}
+.tc02-banner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#00000022;font-size:13px}
+.tc02-detail{margin-top:10px;font-size:13px;line-height:1.7}
+.tc02-detail-head{font-size:14px;margin-bottom:6px}
+.tc02-reason{color:#e8b4a4;margin:6px 0}
+.tc02-reject-line{margin:8px 0;padding:8px 10px;border-radius:8px;background:#5a2a2a66}
+.tc02-rej{margin:4px 0 0;padding-left:18px}
+.tc02-table{font-size:12.5px}
+.tc02-table .row-actions{white-space:nowrap}
+.btn-mini{padding:3px 9px;font-size:12px;border-radius:6px;background:#3a2620;color:var(--text);border:1px solid var(--line);font-weight:600;margin:1px}
+.btn-mini:hover{border-color:var(--accent);color:var(--accent)}
+.btn-mini.btn-danger{background:#5a2a2a;color:#ffd9d2;border-color:#8a4438}
+.btn-mini.btn-danger:hover{border-color:#e06a5a;color:#ff8a7a}
+.chip-red{border-color:#e06a5a!important;color:#ff8a7a!important;background:#5a2a2a55}
+.chip-green{border-color:#6fbf73!important;color:#8fdc93!important;background:#24402a55}
+.chip-lock{border-color:#e06a5a!important;color:#ff8a7a!important;background:#5a2a2a66;font-weight:700}
+.chip-formal{border-color:var(--accent)!important;color:#ffb38a!important;box-shadow:0 0 8px #c45c3e55;font-weight:700}
+.badge-dim{opacity:.45}
+.queue-row.queue-red{background:#5a2a2a33}
+.queue-row.queue-green{background:#24402a33}
+.tc02-viols ul{margin:4px 0 0;padding-left:18px}
+
+
